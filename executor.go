@@ -38,12 +38,17 @@ func (e Executor) Execute(ctx context.Context, reg Registration, input []byte) (
 		return Result{}, NormalizeError(reg.Descriptor.Name, ErrNilHandler)
 	}
 	started := time.Now()
-	output, runErr := handler.Run(context.Background(), cloneBytes(input))
+	output, runErr := handler.Run(ctx, cloneBytes(input))
 	duration := time.Since(started)
 	if e.Audit != nil {
 		e.Audit.Append(AuditEvent{Plugin: reg.Descriptor.Name, Success: runErr == nil, At: time.Now(), Duration: duration})
 	}
 	if runErr != nil {
+		// Surface the request's cancellation so callers observe the timeout
+		// instead of whatever the plugin returned once it finally noticed.
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
 		return Result{}, NormalizeError(reg.Descriptor.Name, runErr)
 	}
 	return Result{Plugin: reg.Descriptor.Name, Output: cloneBytes(output), Duration: duration}, nil
