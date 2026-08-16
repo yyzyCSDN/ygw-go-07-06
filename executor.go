@@ -46,5 +46,5 @@ func (e Executor) Execute(ctx context.Context, reg Registration, input []byte) (
 	if runErr != nil {
 		return Result{}, NormalizeError(reg.Descriptor.Name, runErr)
 	}
-	return Result{Plugin: reg.Descriptor.Name, Output: output, Duration: duration}, nil
+	return Result{Plugin: reg.Descriptor.Name, Output: cloneBytes(output), Duration: duration}, nil
 }

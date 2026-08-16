@@ -32,3 +32,27 @@ func TestSandboxRunsDependenciesAndRecordsAudit(t *testing.T) {
 		t.Fatalf("expected two audit events")
 	}
 }
+
+func TestExecuteOwnsSuccessfulOutput(t *testing.T) {
+	buffer := make([]byte, 16)
+	handler := HandlerFunc(func(_ context.Context, input []byte) ([]byte, error) {
+		copy(buffer, input)
+		return buffer[:len(input)], nil
+	})
+	reg := Registration{
+		Descriptor: Descriptor{Name: "buffered", Version: "1"},
+		Factory:    func() (Handler, error) { return handler, nil },
+	}
+	executor := Executor{Policy: NewPolicy(), Quota: NewQuota(1)}
+
+	first, err := executor.Execute(context.Background(), reg, []byte("first"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := executor.Execute(context.Background(), reg, []byte("other")); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(first.Output); got != "first" {
+		t.Fatalf("completed result changed to %q", got)
+	}
+}
