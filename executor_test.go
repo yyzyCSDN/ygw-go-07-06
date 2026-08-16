@@ -2,6 +2,7 @@ package pluginsandbox
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -30,5 +31,22 @@ func TestSandboxRunsDependenciesAndRecordsAudit(t *testing.T) {
 	}
 	if len(audit.Snapshot()) != 2 {
 		t.Fatalf("expected two audit events")
+	}
+}
+
+func TestExecutorRejectsNilHandlerAndReleasesQuota(t *testing.T) {
+	quota := NewQuota(1)
+	executor := Executor{Policy: NewPolicy(), Quota: quota}
+	reg := Registration{
+		Descriptor: Descriptor{Name: "empty-loader", Version: "1"},
+		Factory:    func() (Handler, error) { return nil, nil },
+	}
+
+	_, err := executor.Execute(context.Background(), reg, []byte("payload"))
+	if !errors.Is(err, ErrNilHandler) {
+		t.Fatalf("expected nil-handler classification, got %v", err)
+	}
+	if active := quota.Active(); active != 0 {
+		t.Fatalf("quota was not released: active=%d", active)
 	}
 }
