@@ -11,7 +11,16 @@ type Result struct {
 	Duration time.Duration
 }
 
-func cloneBytes(src []byte) []byte { return append([]byte(nil), src...) }
+// cloneBytes returns an independent copy of src so the sandbox never shares
+// mutable backing storage with a handler; a nil src stays nil.
+func cloneBytes(src []byte) []byte {
+	if src == nil {
+		return nil
+	}
+	out := make([]byte, len(src))
+	copy(out, src)
+	return out
+}
 
 type Executor struct {
 	Policy Policy
@@ -46,5 +55,7 @@ func (e Executor) Execute(ctx context.Context, reg Registration, input []byte) (
 	if runErr != nil {
 		return Result{}, NormalizeError(reg.Descriptor.Name, runErr)
 	}
-	return Result{Plugin: reg.Descriptor.Name, Output: output, Duration: duration}, nil
+	// Clone the output so a handler that reuses an internal buffer cannot
+	// mutate results already handed to the caller on a later invocation.
+	return Result{Plugin: reg.Descriptor.Name, Output: cloneBytes(output), Duration: duration}, nil
 }
