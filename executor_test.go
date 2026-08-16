@@ -2,6 +2,7 @@ package pluginsandbox
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -30,5 +31,32 @@ func TestSandboxRunsDependenciesAndRecordsAudit(t *testing.T) {
 	}
 	if len(audit.Snapshot()) != 2 {
 		t.Fatalf("expected two audit events")
+	}
+}
+
+func TestFactoryFailureReleasesQuota(t *testing.T) {
+	quota := NewQuota(1)
+	executor := Executor{Policy: NewPolicy(), Quota: quota}
+	factoryErr := errors.New("factory failed")
+	failing := Registration{
+		Descriptor: Descriptor{Name: "failing", Version: "1"},
+		Factory:    func() (Handler, error) { return nil, factoryErr },
+	}
+	if _, err := executor.Execute(context.Background(), failing, nil); !errors.Is(err, factoryErr) {
+		t.Fatalf("unexpected factory result: %v", err)
+	}
+
+	healthy := Registration{
+		Descriptor: Descriptor{Name: "healthy", Version: "1"},
+		Factory: func() (Handler, error) {
+			return HandlerFunc(func(context.Context, []byte) ([]byte, error) { return []byte("ok"), nil }), nil
+		},
+	}
+	result, err := executor.Execute(context.Background(), healthy, nil)
+	if err != nil {
+		t.Fatalf("quota remained consumed after factory failure: %v", err)
+	}
+	if got := string(result.Output); got != "ok" {
+		t.Fatalf("unexpected output %q", got)
 	}
 }

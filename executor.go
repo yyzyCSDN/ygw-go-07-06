@@ -29,6 +29,7 @@ func (e Executor) Execute(ctx context.Context, reg Registration, input []byte) (
 	if err := e.Quota.Acquire(); err != nil {
 		return Result{}, err
 	}
+	defer e.Quota.Release()
 	handler, err := reg.Factory()
 	if err != nil {
 		return Result{}, NormalizeError(reg.Descriptor.Name, err)
@@ -36,7 +37,6 @@ func (e Executor) Execute(ctx context.Context, reg Registration, input []byte) (
 	if handler == nil {
 		return Result{}, NormalizeError(reg.Descriptor.Name, ErrNilHandler)
 	}
-	defer e.Quota.Release()
 	started := time.Now()
 	output, runErr := handler.Run(ctx, cloneBytes(input))
 	duration := time.Since(started)
