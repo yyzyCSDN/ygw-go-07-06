@@ -34,6 +34,9 @@ func (e Executor) Execute(ctx context.Context, reg Registration, input []byte) (
 	if err != nil {
 		return Result{}, NormalizeError(reg.Descriptor.Name, err)
 	}
+	if handler == nil {
+		return Result{}, NormalizeError(reg.Descriptor.Name, ErrNilHandler)
+	}
 	started := time.Now()
 	output, runErr := handler.Run(ctx, cloneBytes(input))
 	duration := time.Since(started)
