@@ -2,6 +2,7 @@ package pluginsandbox
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -30,5 +31,15 @@ func TestSandboxRunsDependenciesAndRecordsAudit(t *testing.T) {
 	}
 	if len(audit.Snapshot()) != 2 {
 		t.Fatalf("expected two audit events")
+	}
+}
+
+func TestNormalizeErrorPreservesPermissionClassification(t *testing.T) {
+	err := NormalizeError("reporter", ErrPermissionDenied)
+	if !errors.Is(err, ErrPermissionDenied) {
+		t.Fatalf("permission classification was lost: %v", err)
+	}
+	if !strings.Contains(err.Error(), "plugin reporter") {
+		t.Fatalf("plugin context missing from error: %v", err)
 	}
 }

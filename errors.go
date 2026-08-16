@@ -21,5 +21,5 @@ func NormalizeError(plugin string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return fmt.Errorf("plugin %s: %v", plugin, err)
+	return fmt.Errorf("plugin %s: %w", plugin, err)
 }
